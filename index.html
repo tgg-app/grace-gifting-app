@@ -109,6 +109,15 @@ label{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--soft)}
 #lock .btn{width:100%;background:#3d4027;color:#f7f4ea}
 #lock p{margin:0;min-height:1.4em;color:#9b3b2b;font-size:15px}
 #gs p{margin:0}
+.stk{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;margin-top:6px;width:max-content;background:#e8efdf;color:#3f6130}
+.stk.low{background:#fbecd6;color:#8a5212}.stk.out{background:#f6dcd6;color:#9b2f22}
+.row .stk{margin-top:4px}
+.srow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.srow .nm{font-weight:500}.srow button.lnk{all:unset;cursor:pointer;font-weight:500;font-size:16px}.srow button.lnk:focus-visible{outline:3px solid var(--gold)}
+.qty{display:flex;align-items:center;gap:6px}.qty button{width:44px;height:44px;border-radius:50%;border:1px solid var(--gold);background:transparent;color:var(--acc);font-size:22px;cursor:pointer;line-height:1}
+.qty input{width:84px;text-align:center;font-weight:600}
+.srow.low{border-color:#e2b66f}.srow.out{border-color:#d99387}
+@media(max-width:520px){.srow{grid-template-columns:1fr}.qty{justify-content:flex-start}}
 .pic img[src^="data:image/gif"]{background:linear-gradient(100deg,transparent 30%,rgb(255 255 255/.55) 50%,transparent 70%) 0 0/200% 100%;animation:shim 1.2s linear infinite}
 @keyframes shim{to{background-position:-200% 0}}
 #sync{margin-left:auto;align-self:flex-start;color:var(--olive);border-color:var(--ring);gap:8px;font-size:14px;min-height:38px;padding:6px 14px;background:#fffdf6}
@@ -122,7 +131,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
 </script>
 <script>
 (()=>{
-const SEED={"data":{"items":{},"ingredients":{},"recipes":{},"hampers":{},"orders":{}},"images":{}};
+const SEED={"data":{"items":{},"ingredients":{},"recipes":{},"hampers":{},"orders":{},"settings":{}},"images":{}};
 const KEY='grace-gifting-data-v1',IK='grace-gifting-img-',CK='grace-gifting-sheet',QK='grace-gifting-queue',RK='grace-gifting-rev';
 const COLLS=Object.keys(SEED.data);
 const ls={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
@@ -187,6 +196,7 @@ function pull(){if(!conn)return Promise.resolve();
     const o=await api({action:'all'},true),next=o.data||{};
     for(const c of COLLS)next[c]=next[c]||{};
     for(const op of queue)applyTo(next,op);
+    if(!Object.keys(next.settings).length&&data.settings&&data.settings.main)next.settings=data.settings;
     const changed=JSON.stringify(next)!==JSON.stringify(data);
     data=next;save();rev=o.rev;localStorage.setItem(RK,rev);
     if(changed)COLLS.forEach(fire);
@@ -344,6 +354,7 @@ async function firstSync(){
 <a href="#hampers" data-v="hampers">Hampers<small id="n-hamp"></small></a>
 <a href="#customers" data-v="customers">Customers<small id="n-ord"></small></a>
 <a href="#schedule" data-v="schedule">Order schedule<small id="n-sch"></small></a>
+<a href="#stock" data-v="stock">Stock<small id="n-stk"></small></a>
 </nav>
 </div></header>
 <main class="wrap">
@@ -379,6 +390,13 @@ async function firstSync(){
 <div class="sum" id="sch-sum" style="margin-bottom:18px"></div>
 <div class="list" id="g-sch"></div>
 </section>
+<section id="v-stock" hidden>
+<div class="bar"><h2>Stock in hand</h2><input id="q-stk" type="search" placeholder="Search name or code" aria-label="Search stock">
+<select id="stk-f" aria-label="Show" style="flex:0 1 220px"><option value="all">Everything</option><option value="alert">Low or out of stock</option><option value="raw">Decor items</option><option value="pack">Packaging</option><option value="recipe">Recipes (baked goods)</option><option value="ingredient">Ingredients</option></select></div>
+<p class="hint" style="margin:-8px 0 12px">Type the count or tap − / +. Changes save to the Google Sheet by themselves. Set an alert level on any item (open it) to be warned when it runs low. When an order is marked packed, its hamper's items come out of stock automatically, and go back if the order is cancelled, deleted or unpacked.</p>
+<div class="sum" id="stk-sum" style="margin-bottom:18px"></div>
+<div class="list" id="g-stk"></div>
+</section>
 </main>
 
 <dialog id="dlg"><form id="frm" novalidate>
@@ -395,12 +413,12 @@ async function firstSync(){
 const CUR='₹';
 const SEC={raw:{label:'decor item',pre:'DI',grid:'g-raw',q:'q-raw'},pack:{label:'packaging item',pre:'PK',grid:'g-pack',q:'q-pack'}};
 const COLL={item:'items',ingredient:'ingredients',recipe:'recipes',hamper:'hampers',order:'orders'};
-const VIEWS=['raw','packaging','ingredients','food','hampers','customers','schedule'];
+const VIEWS=['raw','packaging','ingredients','food','hampers','customers','schedule','stock'];
 const UNITS={g:['g',1],kg:['g',1000],ml:['ml',1],L:['ml',1000],piece:['piece',1]};
 const STATUS=['Enquiry','Quoted','Confirmed','Delivered','Cancelled'];
 const PAY=['Payment pending','50% advance received','Payment received'];
 const payOf=o=>PAY.includes(o.payStatus)?o.payStatus:'Payment pending';
-const S={items:[],ingredients:[],recipes:[],hampers:[],orders:[]};
+const S={items:[],ingredients:[],recipes:[],hampers:[],orders:[],settings:[]};
 const loaded=Object.fromEntries(Object.keys(S).map(k=>[k,false]));
 let db=null,assets=null,form=null,view='raw';
 const $=s=>document.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -421,11 +439,25 @@ const baseUnit=i=>(UNITS[i?.unit]||UNITS.g)[0];
 const perBase=i=>{if(!i)return 0;const f=(UNITS[i.unit]||UNITS.g)[1],s=num(i.packSize)*f;return s>0?num(i.packPrice)/s:0};
 const perLabel=i=>{const b=baseUnit(i),p=perBase(i);return b==='piece'?money(p)+' per piece':money(p*1000)+' per '+(b==='g'?'kg':'litre')};
 const ingCost=g=>num(g.used)*perBase(find(S.ingredients,g.ingId));
-const batchCost=r=>(r.ings||[]).reduce((a,g)=>a+ingCost(g),0);
+const RATE=()=>{const v=S.settings.find(x=>x.id==='main')?.elecRate;return v===undefined||v===null||v===''?10:num(v)};
+const ingTotal=r=>(r.ings||[]).reduce((a,g)=>a+ingCost(g),0);
+const elecUnits=r=>num(r.ovenKw)*num(r.ovenMins)/60;
+const elecCost=(r,rate)=>elecUnits(r)*(rate??RATE());
+const batchCost=(r,rate)=>ingTotal(r)+elecCost(r,rate)+num(r.labour);
+const itemCost=x=>num(x.cost)+num(x.labour);
+const tracked=x=>x&&x.stock!==undefined&&x.stock!==null&&x.stock!=='';
+const stockUnit=(kind,x)=>kind==='recipe'?(isG(x)?'g':'pieces'):(x.unit||(kind==='ingredient'?'g':'piece'));
+const stockLevel=x=>!tracked(x)?'':num(x.stock)<=0?'out':(x.lowAt!==undefined&&x.lowAt!==''&&x.lowAt!==null&&num(x.stock)<=num(x.lowAt))?'low':'ok';
+const fmtQty=n=>(Math.round(num(n)*100)/100).toLocaleString('en-IN');
+const stockBadge=(kind,x)=>{const l=stockLevel(x);if(!l)return'';const u=esc(stockUnit(kind,x));
+  return `<span class="stk ${l}">${l==='out'?'Out of stock':(l==='low'?'Low: ':'In stock: ')+fmtQty(x.stock)+' '+u}</span>`};
+const stockFields=(d,kind)=>`<div class="two"><label>Stock in hand (${esc(stockUnit(kind,d))})<input id="f-stock" inputmode="decimal" value="${tracked(d)?esc(d.stock):''}" placeholder="leave empty if not counted"></label>
+<label>Warn me when it falls to<input id="f-low" inputmode="decimal" value="${esc(d.lowAt??'')}" placeholder="optional, e.g. 5"></label></div>`;
+const optNum=x=>x===''?'':num(x);
 const perPiece=r=>batchCost(r)/(num(r.yield)||1);
 const isG=r=>r?.yieldUnit==='g';
 const rLabel=r=>isG(r)?money(perPiece(r)*100)+' per 100 g':money(perPiece(r))+' per piece';
-const lineCost=l=>{if(l.type==='recipe'){const r=find(S.recipes,l.ref);return r?perPiece(r)*num(l.qty):0}const it=find(S.items,l.ref);return it?num(it.cost)*num(l.qty):0};
+const lineCost=l=>{if(l.type==='recipe'){const r=find(S.recipes,l.ref);return r?perPiece(r)*num(l.qty):0}const it=find(S.items,l.ref);return it?itemCost(it)*num(l.qty):0};
 const hamperCost=h=>h?(h.lines||[]).reduce((a,l)=>a+lineCost(l),0)+num(h.extra):0;
 const orderCalc=o=>{const h=find(S.hampers,o.hamperId),q=num(o.qty)||1,unit=hamperCost(h),cost=unit*q,rev=num(o.quote)*q;const paid=num(o.paid);return{h,q,unit,cost,rev,paid,due:Math.max(0,rev-paid),profit:rev-cost,margin:rev>0?(rev-cost)/rev*100:null}};
 const nextCode=(pre,arr)=>{let m=0;const re=new RegExp('^'+pre+'-?(\\d+)$','i');for(const x of arr){const k=String(x.code||'').match(re);if(k)m=Math.max(m,+k[1])}return pre+'-'+String(m+1).padStart(3,'0')};
@@ -443,12 +475,12 @@ function renderItems(sec){
   $('#'+c.grid).innerHTML=list.length?list.map(x=>`<button class="card" data-edit="item" data-id="${esc(x.id)}">
 <div class="pic">${pic(x.imageId,x.name)}</div>
 <div class="body"><div class="nm">${esc(x.name)}</div><div class="meta"><span class="code">${esc(x.code)}</span>${x.supplier?' · '+esc(x.supplier):''}</div>
-<div class="cost">${money(num(x.cost))}<small> per ${esc(x.unit||'piece')}</small></div></div></button>`).join(''):(s?'<div class="empty">No match.</div>':emptyMsg('items',c.label));
+<div class="cost">${money(itemCost(x))}<small> per ${esc(x.unit||'piece')}</small></div>${num(x.labour)?`<div class="sub">incl. ${money(num(x.labour))} labour</div>`:''}${stockBadge('item',x)}</div></button>`).join(''):(s?'<div class="empty">No match.</div>':emptyMsg('items',c.label));
 }
 function renderIngredients(){
   const s=q('q-ing'),list=S.ingredients.filter(x=>match(x,s)).sort(byName);
   $('#g-ing').innerHTML=list.length?list.map(i=>`<button class="row" data-edit="ingredient" data-id="${esc(i.id)}">
-<div><div class="nm">${esc(i.name)}</div><div class="meta"><span class="code">${esc(i.code)}</span> · ${esc(blank(i.packSize)||'?')} ${esc(i.unit||'g')} for ${money(num(i.packPrice))}${i.source?' · '+esc(i.source):''}</div></div>
+<div><div class="nm">${esc(i.name)}</div><div class="meta"><span class="code">${esc(i.code)}</span> · ${esc(blank(i.packSize)||'?')} ${esc(i.unit||'g')} for ${money(num(i.packPrice))}${i.source?' · '+esc(i.source):''}</div>${stockBadge('ingredient',i)}</div>
 <div class="r"><b>${esc(perLabel(i))}</b></div></button>`).join(''):(s?'<div class="empty">No match.</div>':emptyMsg('ingredients','ingredient price'));
 }
 function renderRecipes(){
@@ -457,7 +489,7 @@ function renderRecipes(){
 <div class="pic">${pic(r.imageId,r.name)}</div>
 <div class="body"><div class="nm">${esc(r.name)}</div><div class="meta"><span class="code">${esc(r.code)}</span> · makes ${esc(num(r.yield)||1)}${isG(r)?' g':' pieces'}</div>
 <div class="sub">${esc((r.ings||[]).map(g=>find(S.ingredients,g.ingId)?.name).filter(Boolean).join(', ')||'No ingredients yet')}</div>
-<div class="cost">${esc(rLabel(r).split(' per ')[0])}<small> per ${isG(r)?'100 g':'piece'}</small></div><div class="sub">Batch ${money(batchCost(r))}</div></div></button>`).join(''):(s?'<div class="empty">No match.</div>':emptyMsg('recipes','recipe'));
+<div class="cost">${esc(rLabel(r).split(' per ')[0])}<small> per ${isG(r)?'100 g':'piece'}</small></div><div class="sub">Batch ${money(batchCost(r))}</div>${stockBadge('recipe',r)}</div></button>`).join(''):(s?'<div class="empty">No match.</div>':emptyMsg('recipes','recipe'));
 }
 function renderHampers(){
   const s=q('q-hamp'),list=S.hampers.filter(x=>match(x,s)).sort(byName);
@@ -506,12 +538,67 @@ function renderSchedule(){
 <div class="sa">${next?`<button type="button" class="btn" data-mark="${esc(o.id)}" data-stage="${next[0]}">Mark ${next[1].toLowerCase()} today</button>`:'<span class="pos">Delivered ✓</span>'}<button type="button" class="btn2" data-edit="order" data-id="${esc(o.id)}">Edit dates</button></div></div>`}).join('')
   :`<div class="empty">${loaded.orders||!db?'No orders for this view. Add delivery dates to orders in the Customers tab, or pick another month above.':'Loading your saved data…'}</div>`;
 }
+/* ---------- stock follows orders: taken out when packed, put back if undone ---------- */
+const stockOutNeeded=o=>o.status!=='Cancelled'&&!!(o.packedOn||o.dispatchedOn||o.deliveredOn);
+function orderNeeds(o){const h=find(S.hampers,o.hamperId);if(!h)return[];const q=num(o.qty)||1,m={};
+  for(const l of h.lines||[]){const coll=l.type==='recipe'?'recipes':'items',k=coll+'/'+l.ref;m[k]=(m[k]||0)+(num(l.qty)||1)*q}
+  return Object.entries(m).map(([k,amt])=>{const[coll,id]=k.split('/');return{coll,id,amt}})}
+async function adjustStock(coll,id,delta){const rec=find(S[coll],id);if(!rec||!tracked(rec))return 0;
+  const before=num(rec.stock),after=Math.max(0,Math.round((before+delta)*100)/100);
+  rec.stock=after;const {id:_,...d}=rec;d.updated=Date.now();await db.doc(coll+'/'+id).set(d);return after-before}
+async function applyOrderStock(d){
+  const key=(d.hamperId||'')+'x'+(num(d.qty)||1),want=stockOutNeeded(d),had=Array.isArray(d.stockOut)&&d.stockOut.length;
+  const short=[];let moved=0;
+  if(had&&(!want||d.stockOutKey!==key)){for(const x of d.stockOut){await adjustStock(x.coll,x.id,x.amt);moved++}d.stockOut='';d.stockOutKey=''}
+  if(want&&!(Array.isArray(d.stockOut)&&d.stockOut.length)){const taken=[];
+    for(const x of orderNeeds(d)){const rec=find(S[x.coll],x.id);if(!tracked(rec))continue;
+      if(num(rec.stock)<x.amt)short.push(rec.name);
+      const got=-(await adjustStock(x.coll,x.id,-x.amt));if(got>0){taken.push({coll:x.coll,id:x.id,amt:got});moved++}}
+    d.stockOut=taken.length?taken:'';d.stockOutKey=taken.length?key:''}
+  return{moved,short}}
+const stockNote=r=>r&&r.short.length?` · Not enough stock of ${r.short.join(', ')}`:(r&&r.moved?' · Stock updated':'');
 async function markStage(id,k){
   const o=find(S.orders,id);if(!o||!db)return;const d=JSON.parse(JSON.stringify(o));delete d.id;d[k]=today();if(k==='deliveredOn')d.status='Delivered';d.updated=Date.now();
-  try{await db.doc('orders/'+id).set(d);toast('Saved')}catch(e){toast('Could not save: '+(e?.message||e?.code||e))}
+  try{const r=await applyOrderStock(d);await db.doc('orders/'+id).set(d);toast('Saved'+stockNote(r))}catch(e){toast('Could not save: '+(e?.message||e?.code||e))}
 }
+const STK_KIND={items:'item',recipes:'recipe',ingredients:'ingredient'};
+function stockRows(){const out=[];
+  for(const x of S.items)out.push({coll:'items',kind:'item',grp:x.section==='pack'?'Packaging':'Decor',f:x.section,x});
+  for(const x of S.recipes)out.push({coll:'recipes',kind:'recipe',grp:'Recipe',f:'recipe',x});
+  for(const x of S.ingredients)out.push({coll:'ingredients',kind:'ingredient',grp:'Ingredient',f:'ingredient',x});
+  return out}
+function renderStock(){
+  const s=q('q-stk'),f=$('#stk-f').value,all=stockRows();
+  const lv=r=>stockLevel(r.x);
+  const low=all.filter(r=>lv(r)==='low').length,out=all.filter(r=>lv(r)==='out').length,tr=all.filter(r=>tracked(r.x)).length;
+  $('#stk-sum').innerHTML=`<div class="big"><b>${tr}</b><span>Items counted</span></div><div><b class="${low?'neg':''}">${low}</b><span>Running low</span></div><div><b class="${out?'neg':''}">${out}</b><span>Out of stock</span></div>`;
+  const ord={out:0,low:1,ok:2,'':3};
+  const list=all.filter(r=>(f==='all'||(f==='alert'?(lv(r)==='low'||lv(r)==='out'):r.f===f))&&match(r.x,s))
+    .sort((a,b)=>(f==='alert'?ord[lv(a)]-ord[lv(b)]:0)||a.grp.localeCompare(b.grp)||byName(a.x,b.x));
+  $('#g-stk').innerHTML=list.length?list.map(r=>{const x=r.x,l=lv(r),u=esc(stockUnit(r.kind,x));
+    return `<div class="srow ${l==='low'||l==='out'?l:''}" data-coll="${r.coll}" data-id="${esc(x.id)}">
+<div><button type="button" class="lnk" data-edit="${r.kind}" data-id="${esc(x.id)}">${esc(x.name)}</button><div class="meta"><span class="code">${esc(x.code||'')}</span> · ${r.grp}${tracked(x)&&x.lowAt!==''&&x.lowAt!==undefined?` · warn at ${fmtQty(x.lowAt)}`:''}</div>${stockBadge(r.kind,x)}</div>
+<div class="qty"><button type="button" data-stk="-1" aria-label="One less">−</button><input inputmode="decimal" data-stkin value="${tracked(x)?esc(fmtQty(x.stock).replace(/,/g,'')):''}" placeholder="—" aria-label="Stock of ${esc(x.name)} in ${u}"><button type="button" data-stk="1" aria-label="One more">+</button><span class="meta" style="min-width:44px">${u}</span></div></div>`}).join('')
+    :`<div class="empty">${f==='alert'?'Nothing is running low.':(s?'No match.':'Nothing to count yet.')}</div>`;
+  $('#n-stk').textContent=(low+out)||'';
+}
+const stkT={};
+function setStock(coll,id,val){
+  const rec=find(S[coll],id);if(!rec||!db)return;
+  const v=val===''?'':Math.max(0,Math.round(num(val)*100)/100);
+  rec.stock=v;const {id:_,...d}=rec;d.updated=Date.now();
+  clearTimeout(stkT[coll+id]);
+  stkT[coll+id]=setTimeout(()=>db.doc(coll+'/'+id).set(d).catch(e=>toast('Could not save stock: '+(e?.message||e))),500);
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-stk]');if(!b)return;
+  const row=b.closest('.srow'),inp=row.querySelector('[data-stkin]'),v=Math.max(0,num(inp.value)+num(b.dataset.stk));
+  inp.value=fmtQty(v).replace(/,/g,'');setStock(row.dataset.coll,row.dataset.id,v)});
+document.addEventListener('change',e=>{const inp=e.target.closest('[data-stkin]');if(!inp)return;const row=inp.closest('.srow');
+  setStock(row.dataset.coll,row.dataset.id,inp.value.trim())});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-stkin]'))e.target.blur()});
 function renderAll(){
   renderItems('raw');renderItems('pack');renderIngredients();renderRecipes();renderHampers();renderOrders();renderSchedule();
+  if(!document.activeElement?.matches?.('[data-stkin]'))renderStock();
   const n=(id,v)=>$('#'+id).textContent=v||'';
   n('n-raw',S.items.filter(x=>x.section==='raw').length);n('n-pack',S.items.filter(x=>x.section==='pack').length);
   n('n-ing',S.ingredients.length);n('n-food',S.recipes.length);n('n-hamp',S.hampers.length);n('n-ord',S.orders.length);n('n-sch',S.orders.filter(o=>o.status!=='Cancelled'&&!o.deliveredOn).length);
@@ -537,7 +624,7 @@ const ingRow=(g={})=>{const i=find(S.ingredients,g.ingId);return `<div class="in
 <label>Amount used <span data-u>(${esc(i?baseUnit(i):'g')})</span><input data-k="used" inputmode="decimal" value="${esc(blank(g.used))}" placeholder="200"></label>
 <div class="rc">${money(ingCost(g))}</div><button type="button" class="x" data-rm aria-label="Remove ingredient">×</button></div>`};
 function itemOptions(sel){
-  const it=s=>S.items.filter(x=>x.section===s).sort(byName).map(x=>`<option value="item:${esc(x.id)}" ${sel==='item:'+x.id?'selected':''}>${esc(x.name)}${x.code?' ('+esc(x.code)+')':''} · ${money(num(x.cost))}/${esc(x.unit||'piece')}</option>`).join('');
+  const it=s=>S.items.filter(x=>x.section===s).sort(byName).map(x=>`<option value="item:${esc(x.id)}" ${sel==='item:'+x.id?'selected':''}>${esc(x.name)}${x.code?' ('+esc(x.code)+')':''} · ${money(itemCost(x))}/${esc(x.unit||'piece')}</option>`).join('');
   const rc=S.recipes.slice().sort(byName).map(r=>`<option value="recipe:${esc(r.id)}" ${sel==='recipe:'+r.id?'selected':''}>${esc(r.name)}${r.code?' ('+esc(r.code)+')':''} · ${esc(rLabel(r))}${isG(r)?' (qty in g)':''}</option>`).join('');
   return `<option value="">Choose an item…</option><optgroup label="Packaging">${it('pack')}</optgroup><optgroup label="Decor items">${it('raw')}</optgroup><optgroup label="Food">${rc}</optgroup>`;
 }
@@ -557,6 +644,9 @@ function openForm(kind,id,draft,sec){
     html=photoField(d)+basics(d,codePh)+`<div class="two"><label>Cost per unit (${CUR})<input id="f-cost" inputmode="decimal" value="${esc(blank(d.cost))}" placeholder="0"></label>
 <label>Unit<input id="f-unit" value="${esc(d.unit)}" placeholder="piece, metre, kg…"></label>
 <label>Supplier<input id="f-supplier" value="${esc(d.supplier)}" placeholder="optional"></label></div>
+${stockFields(d,'item')}
+${d.section==='raw'?`<div class="two"><label>Labour per unit (${CUR})<input id="f-lab" inputmode="decimal" value="${esc(blank(d.labour))}" placeholder="0"></label></div>
+<div class="sum"><div class="big"><b id="s-itot">—</b><span>Total cost per unit (item + labour)</span></div></div>`:''}
 <label>Notes<textarea id="f-notes" placeholder="Size, colour, where to reorder…">${esc(d.notes)}</textarea></label>`}
   if(kind==='ingredient'){codePh=nextCode('IN',S.ingredients);title=saved?'Edit ingredient price':'Add ingredient price';
     html=basics(d,codePh)+`<div class="two"><label>Pack size<input id="f-pack" inputmode="decimal" value="${esc(blank(d.packSize))}" placeholder="500"></label>
@@ -564,6 +654,7 @@ function openForm(kind,id,draft,sec){
 <label>Pack price (${CUR})<input id="f-price" inputmode="decimal" value="${esc(blank(d.packPrice))}" placeholder="275"></label></div>
 <div class="two"><label>Where the price is from<input id="f-source" value="${esc(d.source)}" placeholder="e.g. Blinkit, Dec 2026"></label></div>
 <div class="sum"><div class="big"><b id="s-per">—</b><span>Generic price</span></div></div>
+${stockFields(d,'ingredient')}
 <label>Notes<textarea id="f-notes" placeholder="Brand, link…">${esc(d.notes)}</textarea></label>`}
   if(kind==='recipe'){codePh=nextCode('FD',S.recipes);title=saved?'Edit recipe':'Add recipe';
     html=photoField(d)+basics(d,codePh)+`<div class="two"><label>One batch makes<input id="f-yield" inputmode="decimal" value="${esc(blank(d.yield))}" placeholder="e.g. 24 or 500"></label>
@@ -571,7 +662,14 @@ function openForm(kind,id,draft,sec){
 <div><h3 style="margin:4px 0 6px">Ingredients</h3><p class="hint">${S.ingredients.length?'Pick from your ingredient prices and enter how much this batch uses.':'Add ingredient prices first in the Ingredients tab, then pick them here.'}</p></div>
 <div class="rows" id="rows">${(d.ings&&d.ings.length?d.ings:[{}]).map(ingRow).join('')}</div>
 <div><button type="button" class="btn2" id="add-row">Add ingredient</button></div>
-<div class="sum"><div class="big"><b id="s-pp">—</b><span id="s-ppl">Cost per piece</span></div><div><b id="s-batch">—</b><span>Batch cost</span></div></div>
+<div><h3 style="margin:4px 0 6px">Electricity and labour</h3><p class="hint">Oven power is on the oven's label or manual, in kW (2000 W = 2 kW). The electricity rate is the same for every recipe.</p></div>
+<div class="two"><label>Oven power (kW)<input id="f-kw" inputmode="decimal" value="${esc(blank(d.ovenKw))}" placeholder="e.g. 2"></label>
+<label>Oven time (minutes)<input id="f-mins" inputmode="decimal" value="${esc(blank(d.ovenMins))}" placeholder="incl. preheat, e.g. 40"></label>
+<label>Electricity rate (${CUR} per unit)<input id="f-rate" inputmode="decimal" value="${esc(blank(RATE()))}" placeholder="10"></label>
+<label>Labour for this batch (${CUR})<input id="f-lab" inputmode="decimal" value="${esc(blank(d.labour))}" placeholder="0"></label></div>
+<div class="sum"><div class="big"><b id="s-pp">—</b><span id="s-ppl">Cost per piece</span></div><div><b id="s-batch">—</b><span>Batch cost</span></div><div><b id="s-ing">—</b><span>Ingredients</span></div><div><b id="s-elec">—</b><span id="s-elecl">Electricity</span></div><div><b id="s-lab">—</b><span>Labour</span></div></div>
+<div><h3 style="margin:4px 0 6px">Stock</h3><p class="hint">Ready-made pieces (or grams) you have now, such as packed cookies.</p></div>
+${stockFields(d,'recipe')}
 <label>Method or notes<textarea id="f-notes">${esc(d.notes)}</textarea></label>`}
   if(kind==='hamper'){codePh=nextCode('HP',S.hampers);title=saved?'Edit hamper':'Build a hamper';
     html=photoField(d)+basics(d,codePh)+`<div><h3 style="margin:4px 0 6px">What goes in it</h3><p class="hint">The box, the decor items and the food, with how many of each.</p></div>
@@ -610,19 +708,23 @@ function readForm(){
   const d=structuredClone(form.data),v=id=>{const e=$('#'+id);return e?e.value.trim():''};
   d.name=v('f-name');d.notes=v('f-notes');if(form.kind!=='order')d.code=v('f-code');
   const k=form.kind;
-  if(k==='item'){d.cost=num(v('f-cost'));d.unit=v('f-unit');d.supplier=v('f-supplier')}
+  if(k==='item'){d.cost=num(v('f-cost'));d.unit=v('f-unit');d.supplier=v('f-supplier');if($('#f-lab'))d.labour=num(v('f-lab'))}
   if(k==='ingredient'){d.packSize=num(v('f-pack'));d.unit=v('f-unit');d.packPrice=num(v('f-price'));d.source=v('f-source')}
-  if(k==='recipe'){d.yield=num(v('f-yield'))||1;d.yieldUnit=v('f-yunit')||'piece';d.ings=$$('#rows .ing').map(r=>({ingId:rv(r,'ingId'),used:num(rv(r,'used'))})).filter(g=>g.ingId)}
+  if(k==='recipe'){d.yield=num(v('f-yield'))||1;d.yieldUnit=v('f-yunit')||'piece';d.ovenKw=num(v('f-kw'));d.ovenMins=num(v('f-mins'));d.labour=num(v('f-lab'));d.ings=$$('#rows .ing').map(r=>({ingId:rv(r,'ingId'),used:num(rv(r,'used'))})).filter(g=>g.ingId)}
   if(k==='hamper'){d.extra=num(v('f-extra'));d.price=num(v('f-price'));d.lines=$$('#rows .ln').map(r=>{const[type,ref]=(rv(r,'ref')||':').split(':');return{type,ref,qty:num(rv(r,'qty'))||1}}).filter(l=>l.ref)}
   if(k==='order'){d.serial=num(v('f-serial'))||nextSerial();d.phone=v('f-phone');d.hamperId=v('f-hamper');d.qty=num(v('f-qty'))||1;d.quote=num(v('f-quote'));d.date=v('f-date');d.status=v('f-status');d.dueDate=v('f-due');d.packedOn=v('f-packed');d.dispatchedOn=v('f-disp');d.deliveredOn=v('f-deliv');d.payStatus=v('f-pay')||'Payment pending';d.paid=num(v('f-paid'))}
+  if($('#f-stock')){d.stock=optNum(v('f-stock'));d.lowAt=optNum(v('f-low'))}
   if(form.rmImg)d.imageId='';if(form.rmRef)d.refImageId='';
   return d;
 }
 function recompute(){
   if(!form)return;const d=readForm(),set=(id,t)=>{const e=$('#'+id);if(e)e.textContent=t};
+  if(form.kind==='item'&&$('#s-itot'))set('s-itot',money(itemCost(d)));
   if(form.kind==='ingredient')set('s-per',num(d.packSize)&&num(d.packPrice)?perLabel(d):'—');
   if(form.kind==='recipe'){$$('#rows .ing').forEach(r=>{const g={ingId:rv(r,'ingId'),used:rv(r,'used')},i=find(S.ingredients,g.ingId);r.querySelector('.rc').textContent=money(ingCost(g));r.querySelector('[data-u]').textContent='('+(i?baseUnit(i):'g')+')'});
-    set('s-batch',money(batchCost(d)));set('s-pp',rLabel(d).split(' per ')[0]);set('s-ppl',isG(d)?'Cost per 100 g':'Cost per piece')}
+    const rate=num($('#f-rate')?.value),b=batchCost(d,rate),pp=b/(num(d.yield)||1),u=elecUnits(d);
+    set('s-batch',money(b));set('s-pp',isG(d)?money(pp*100):money(pp));set('s-ing',money(ingTotal(d)));set('s-elec',money(u*rate));set('s-lab',money(num(d.labour)));
+    set('s-elecl',u?`Electricity (${+u.toFixed(2)} units${rate?'':', add rate'})`:'Electricity');set('s-ppl',isG(d)?'Cost per 100 g':'Cost per piece')}
   if(form.kind==='hamper'){$$('#rows .ln').forEach(r=>{const[type,ref]=(rv(r,'ref')||':').split(':');r.querySelector('.rc').textContent=money(lineCost({type,ref,qty:rv(r,'qty')}))});
     const c=hamperCost(d),p=d.price;set('s-cost',money(c));set('s-profit',p>0?money(p-c):'—');set('s-margin',p>0?((p-c)/p*100).toFixed(1)+'%':'—')}
   if(form.kind==='order'){const c=orderCalc(d);set('s-unit',c.h?money(c.unit):'—');set('s-cost',money(c.cost));set('s-rev',money(c.rev));
@@ -647,9 +749,11 @@ async function save(){
     if(form.blob){if(!assets)throw new Error('only the owner or editors can add photos');const a=await assets.upload(form.blob);d.imageId=a.id}
     if(form.refBlob){if(!assets)throw new Error('only the owner or editors can add photos');const a=await assets.upload(form.refBlob);d.refImageId=a.id}
     d.updated=Date.now();delete d.id;
+    let stk=null;if(form.kind==='order')stk=await applyOrderStock(d);
     await db.doc(COLL[form.kind]+'/'+form.id).set(d);
+    if(form.kind==='recipe'&&$('#f-rate')){const rate=num($('#f-rate').value);if(rate!==RATE())await db.doc('settings/main').set({elecRate:rate,updated:Date.now()})}
     if(old&&old!==d.imageId&&assets)assets.delete(old).catch(()=>{});if(oldRef&&oldRef!==d.refImageId&&assets)assets.delete(oldRef).catch(()=>{});
-    closeForm();toast('Saved');
+    closeForm();toast('Saved'+stockNote(stk));
   }catch(e){toast('Could not save: '+(e?.message||e?.code||e))}
   finally{btn.disabled=false;btn.textContent='Save'}
 }
@@ -667,7 +771,8 @@ async function del(){
   const used=usedIn(kind,id);
   if(used.length)msg+=` It is used in: ${used.join(', ')}. Those will no longer count its cost.`;
   if(!await ask(msg))return;
-  try{await db.doc(COLL[kind]+'/'+id).delete();if(assets)for(const im of [rec.imageId,rec.refImageId])if(im)assets.delete(im).catch(()=>{});closeForm();toast('Deleted')}
+  try{if(kind==='order'&&Array.isArray(rec.stockOut))for(const x of rec.stockOut)await adjustStock(x.coll,x.id,x.amt);
+    await db.doc(COLL[kind]+'/'+id).delete();if(assets)for(const im of [rec.imageId,rec.refImageId])if(im)assets.delete(im).catch(()=>{});closeForm();toast('Deleted')}
   catch(e){toast('Could not delete: '+(e?.message||e?.code||e))}
 }
 
@@ -678,6 +783,7 @@ document.addEventListener('click',e=>{
   const ed=e.target.closest('[data-edit]');if(ed){openForm(ed.dataset.edit,ed.dataset.id);return}
 });
 ['q-raw','q-pack','q-ing','q-food','q-hamp','q-ord'].forEach(id=>$('#'+id).addEventListener('input',renderAll));
+$('#q-stk').addEventListener('input',renderStock);$('#stk-f').addEventListener('change',renderStock);
 $('#sch-m').addEventListener('change',e=>{schM=e.target.value;renderSchedule()});
 $('#fb').addEventListener('input',recompute);
 $('#fb').addEventListener('change',async e=>{
