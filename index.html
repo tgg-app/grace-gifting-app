@@ -272,6 +272,12 @@ function panel(){
       if(!queue.length&&!confirm('Disconnect this device from the Google Sheet? Your data stays safe in the sheet.'))return;
       localStorage.removeItem(CK);localStorage.removeItem(QK);localStorage.removeItem(RK);location.reload()};
   }
+  b.insertAdjacentHTML('beforeend',`<details style="margin-top:6px;font-size:14px;color:#7a7058"><summary style="cursor:pointer">Emergency only: restore a backup</summary>
+<p style="margin:8px 0">This wipes ${conn?'everything in the Google Sheet, on every device,':'everything on this device'} and puts back the backup file instead. Use it only if your data is lost or damaged.</p>
+<label class="btn2" style="color:#b23a2a;border-color:#b23a2a">Choose backup file<input type="file" id="rs" accept="application/json,.json" hidden></label></details>`);
+  b.querySelector('#rs').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+    const t=prompt('This will replace ALL your current data with the backup "'+f.name+'". To go ahead, type REPLACE');
+    if((t||'').trim().toUpperCase()==='REPLACE'){d.close();restore(f)}else if(t!==null)alert('Nothing was changed.')};
   b.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>d.close());
   d.showModal();
 }
@@ -281,15 +287,12 @@ addEventListener('DOMContentLoaded',()=>{
   const p=document.querySelector('header p');
   p.insertAdjacentHTML('afterend',`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-6px 0 16px">
 <button type="button" class="btn2" id="sync" style="color:inherit;border-color:currentColor;gap:8px"><i style="width:10px;height:10px;border-radius:50%;display:inline-block;flex:none"></i><span></span></button>
-<button type="button" class="btn2" id="bk" style="color:inherit;border-color:currentColor">Download backup</button>
-<label class="btn2" style="color:inherit;border-color:currentColor;font-size:16px">Restore backup<input type="file" id="rs" accept="application/json,.json" hidden></label></div>`);
+<button type="button" class="btn2" id="bk" style="color:inherit;border-color:currentColor">Download backup</button></div>`);
   document.body.insertAdjacentHTML('beforeend',`<dialog id="gs" style="width:min(460px,calc(100vw - 20px))"><div class="dh"><h2>Google Sheet</h2></div><div id="gs-b" style="padding:12px 20px 20px;display:grid;gap:10px"></div></dialog>
 <dialog id="busy" style="width:min(380px,calc(100vw - 20px));text-align:center"><div style="padding:24px"><p style="margin:0 0 6px;font-weight:600">Please keep this page open</p><p id="busy-t" style="margin:0"></p></div></dialog>`);
   document.getElementById('busy').addEventListener('cancel',e=>e.preventDefault());
   document.getElementById('sync').onclick=panel;
   document.getElementById('bk').onclick=()=>backup().catch(e=>alert('Backup failed: '+(e?.message||e)));
-  document.getElementById('rs').onchange=e=>{const f=e.target.files[0];
-    if(f&&confirm(conn?'Replace everything in the Google Sheet (on every device) with this backup?':'Replace everything in this app with the backup?'))restore(f);e.target.value=''};
   setState(conn?'checking':'local');
   if(conn)firstSync();
 });
