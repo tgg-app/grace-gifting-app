@@ -109,6 +109,8 @@ label{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--soft)}
 #lock .btn{width:100%;background:#3d4027;color:#f7f4ea}
 #lock p{margin:0;min-height:1.4em;color:#9b3b2b;font-size:15px}
 #gs p{margin:0}
+.pic img[src^="data:image/gif"]{background:linear-gradient(100deg,transparent 30%,rgb(255 255 255/.55) 50%,transparent 70%) 0 0/200% 100%;animation:shim 1.2s linear infinite}
+@keyframes shim{to{background-position:-200% 0}}
 #sync{margin-left:auto;align-self:flex-start;color:var(--olive);border-color:var(--ring);gap:8px;font-size:14px;min-height:38px;padding:6px 14px;background:#fffdf6}
 #sync i{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
 #sync b{display:none;font-weight:600}
@@ -188,21 +190,25 @@ function pull(){if(!conn)return Promise.resolve();
     const changed=JSON.stringify(next)!==JSON.stringify(data);
     data=next;save();rev=o.rev;localStorage.setItem(RK,rev);
     if(changed)COLLS.forEach(fire);
+    setTimeout(prefetch,300);
     if(queue.length)flush();else setState('synced');
   }catch(e){fail(e)}finally{pulling=null}})()}
 async function check(){if(!conn||document.hidden||flushing||pulling)return;
   try{const o=await api({action:'rev'},true);if(o.rev!==rev)await pull();else if(!queue.length)setState('synced')}catch(e){fail(e)}}
 
 /* ---- photos: saved in the Grace Gifting Drive folder, cached on this device ---- */
-const mem=Object.assign({},SEED.images),want=new Set(),BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+const mem=Object.assign({},SEED.images),want=new Set(),BLANK='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 let idb=null;
 const idbOpen=()=>new Promise(res=>{try{const r=indexedDB.open('grace-gifting-photos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
 const idbTx=(mode,fn)=>new Promise(res=>{if(!idb)return res(null);try{const t=idb.transaction('p',mode),s=t.objectStore('p'),q=fn(s);t.oncomplete=()=>res(q&&q.result);t.onerror=()=>res(null)}catch(e){res(null)}});
 ready=(async()=>{idb=await idbOpen();const all=await idbTx('readonly',s=>{const out={},c=s.openCursor();c.onsuccess=()=>{const k=c.result;if(k){out[k.key]=k.value;k.continue()}};return{get result(){return out}}});if(all)Object.assign(mem,all)})();
 const cachePhoto=(id,url)=>{mem[id]=url;idbTx('readwrite',s=>s.put(url,id))};
-let photoQ=Promise.resolve();
-function getPhoto(id){if(!conn||want.has(id))return;want.add(id);
-  photoQ=photoQ.then(()=>api({action:'photo',id},true)).then(o=>{cachePhoto(id,o.url);fireAll()}).catch(()=>{setTimeout(()=>want.delete(id),30000)})}
+// Photos load several at a time (Apps Script serves calls in parallel), newest-needed first.
+const pq=[];let active=0;
+function pump(){while(active<6&&pq.length){const id=pq.shift();active++;
+  api({action:'photo',id},true).then(o=>{cachePhoto(id,o.url);fireAll()}).catch(()=>{setTimeout(()=>want.delete(id),30000)}).finally(()=>{active--;pump()})}}
+function getPhoto(id,low){if(!conn||want.has(id)||!id||/^local-/.test(id))return;want.add(id);low?pq.push(id):pq.unshift(id);pump()}
+function prefetch(){for(const c of COLLS)for(const v of Object.values(data[c]||{}))for(const k of ['imageId','refImageId'])if(v[k]&&!localImg(v[k]))getPhoto(v[k],true)}
 const localImg=id=>mem[id]||localStorage.getItem(IK+id)||'';
 window.__img=id=>{const u=localImg(id);if(u)return u;getPhoto(id);return BLANK};
 window.__maxImg=900;
