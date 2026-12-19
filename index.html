@@ -109,6 +109,10 @@ label{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--soft)}
 #lock .btn{width:100%;background:#3d4027;color:#f7f4ea}
 #lock p{margin:0;min-height:1.4em;color:#9b3b2b;font-size:15px}
 #gs p{margin:0}
+#sync{margin-left:auto;align-self:flex-start;color:var(--olive);border-color:var(--ring);gap:8px;font-size:14px;min-height:38px;padding:6px 14px;background:#fffdf6}
+#sync i{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+#sync b{display:none;font-weight:600}
+@media(max-width:760px){#sync span{display:none}#sync b{display:inline}#sync{padding:6px 12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>/* qrcode-generator 1.4.4, MIT licence, Kazuhiko Arase */
@@ -248,8 +252,9 @@ function restore(file){const r=new FileReader();r.onload=async()=>{let o;
 const LABEL={local:['Saved on this device only','#8c6939'],checking:['Checking Google Sheet…','#8c6939'],saving:['Saving to Google Sheet…','#8c6939'],
  synced:['Saved to Google Sheet','#4e7a3a'],offline:['Offline · changes will save when you are back online','#b06d1e'],
  error:['Google Sheet not reachable · will retry','#b06d1e'],locked:['Google Sheet link expired · connect again','#b23a2a']};
+const SHORT={local:'This device',checking:'Checking…',saving:'Saving…',synced:'Saved',offline:'Offline',error:'Retrying',locked:'Reconnect'};
 function setState(s){state=s;const e=document.getElementById('sync');if(!e)return;const[t,c]=LABEL[s]||LABEL.local;
-  e.querySelector('i').style.background=c;e.querySelector('span').textContent=t+(s==='saving'&&queue.length>1?` (${queue.length})`:'');e.title=s==='error'?lastErr:''}
+  e.querySelector('i').style.background=c;e.querySelector('b').textContent=SHORT[s]||'';e.setAttribute('aria-label',t);e.querySelector('span').textContent=t+(s==='saving'&&queue.length>1?` (${queue.length})`:'');e.title=s==='error'?lastErr:''}
 function busyText(t){const e=document.getElementById('busy-t');if(e)e.textContent=t}
 function busy(on){const d=document.getElementById('busy');if(on){busyText('Starting…');d.showModal()}else d.close()}
 function panel(){
@@ -272,7 +277,12 @@ function panel(){
       if(!queue.length&&!confirm('Disconnect this device from the Google Sheet? Your data stays safe in the sheet.'))return;
       localStorage.removeItem(CK);localStorage.removeItem(QK);localStorage.removeItem(RK);location.reload()};
   }
-  b.insertAdjacentHTML('beforeend',`<details style="margin-top:6px;font-size:14px;color:#7a7058"><summary style="cursor:pointer">Emergency only: restore a backup</summary>
+  const foot=b.querySelector('.df');
+  foot.insertAdjacentHTML('beforebegin',`<div style="border-top:1px solid var(--line);padding-top:12px;margin-top:4px;display:grid;gap:8px">
+<p style="font-size:14px;color:#7a7058">Spare copy: download a backup about once a month and keep it somewhere safe.</p>
+<div><button type="button" class="btn2" id="bk">Download backup</button></div></div>`);
+  b.querySelector('#bk').onclick=()=>backup().catch(e=>alert('Backup failed: '+(e?.message||e)));
+  foot.insertAdjacentHTML('beforebegin',`<details style="margin-top:6px;font-size:14px;color:#7a7058"><summary style="cursor:pointer">Emergency only: restore a backup</summary>
 <p style="margin:8px 0">This wipes ${conn?'everything in the Google Sheet, on every device,':'everything on this device'} and puts back the backup file instead. Use it only if your data is lost or damaged.</p>
 <label class="btn2" style="color:#b23a2a;border-color:#b23a2a">Choose backup file<input type="file" id="rs" accept="application/json,.json" hidden></label></details>`);
   b.querySelector('#rs').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
@@ -284,15 +294,11 @@ function panel(){
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 addEventListener('DOMContentLoaded',()=>{
-  const p=document.querySelector('header p');
-  p.insertAdjacentHTML('afterend',`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-6px 0 16px">
-<button type="button" class="btn2" id="sync" style="color:inherit;border-color:currentColor;gap:8px"><i style="width:10px;height:10px;border-radius:50%;display:inline-block;flex:none"></i><span></span></button>
-<button type="button" class="btn2" id="bk" style="color:inherit;border-color:currentColor">Download backup</button></div>`);
+  document.querySelector('header .brand').insertAdjacentHTML('beforeend',`<button type="button" class="btn2" id="sync" aria-label="Google Sheet status"><i></i><span></span><b></b></button>`);
   document.body.insertAdjacentHTML('beforeend',`<dialog id="gs" style="width:min(460px,calc(100vw - 20px))"><div class="dh"><h2>Google Sheet</h2></div><div id="gs-b" style="padding:12px 20px 20px;display:grid;gap:10px"></div></dialog>
 <dialog id="busy" style="width:min(380px,calc(100vw - 20px));text-align:center"><div style="padding:24px"><p style="margin:0 0 6px;font-weight:600">Please keep this page open</p><p id="busy-t" style="margin:0"></p></div></dialog>`);
   document.getElementById('busy').addEventListener('cancel',e=>e.preventDefault());
   document.getElementById('sync').onclick=panel;
-  document.getElementById('bk').onclick=()=>backup().catch(e=>alert('Backup failed: '+(e?.message||e)));
   setState(conn?'checking':'local');
   if(conn)firstSync();
 });
