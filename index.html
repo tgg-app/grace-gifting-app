@@ -112,12 +112,14 @@ label{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--soft)}
 .stk{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:999px;padding:2px 10px;margin-top:6px;width:max-content;background:#e8efdf;color:#3f6130}
 .stk.low{background:#fbecd6;color:#8a5212}.stk.out{background:#f6dcd6;color:#9b2f22}
 .row .stk{margin-top:4px}
-.srow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.srow{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.srow{cursor:pointer;transition:box-shadow .15s}.srow:hover{box-shadow:0 6px 16px rgb(60 30 20/.10)}.srow .qty{cursor:default}.srow .ed{font-size:13px;color:var(--soft);margin-left:6px}
 .srow .nm{font-weight:500}.srow button.lnk{all:unset;cursor:pointer;font-weight:500;font-size:16px}.srow button.lnk:focus-visible{outline:3px solid var(--gold)}
 .qty{display:flex;align-items:center;gap:6px}.qty button{width:44px;height:44px;border-radius:50%;border:1px solid var(--gold);background:transparent;color:var(--acc);font-size:22px;cursor:pointer;line-height:1}
 .qty input{width:84px;text-align:center;font-weight:600}
 .srow.low{border-color:#e2b66f}.srow.out{border-color:#d99387}
-@media(max-width:520px){.srow{grid-template-columns:1fr}.qty{justify-content:flex-start}}
+.srow .th{width:64px;height:64px;border-radius:10px;overflow:hidden;background:var(--field);display:grid;place-items:center}.srow .th img{width:100%;height:100%;object-fit:cover;display:block}.srow .th .ph{font-size:30px}
+@media(max-width:520px){.srow{grid-template-columns:64px minmax(0,1fr)}.qty{grid-column:1/-1;justify-content:flex-start}}
 .pic img[src^="data:image/gif"]{background:linear-gradient(100deg,transparent 30%,rgb(255 255 255/.55) 50%,transparent 70%) 0 0/200% 100%;animation:shim 1.2s linear infinite}
 @keyframes shim{to{background-position:-200% 0}}
 #sync{margin-left:auto;align-self:flex-start;color:var(--olive);border-color:var(--ring);gap:8px;font-size:14px;min-height:38px;padding:6px 14px;background:#fffdf6}
@@ -577,7 +579,7 @@ function renderStock(){
     .sort((a,b)=>(f==='alert'?ord[lv(a)]-ord[lv(b)]:0)||a.grp.localeCompare(b.grp)||byName(a.x,b.x));
   $('#g-stk').innerHTML=list.length?list.map(r=>{const x=r.x,l=lv(r),u=esc(stockUnit(r.kind,x));
     return `<div class="srow ${l==='low'||l==='out'?l:''}" data-coll="${r.coll}" data-id="${esc(x.id)}">
-<div><button type="button" class="lnk" data-edit="${r.kind}" data-id="${esc(x.id)}">${esc(x.name)}</button><div class="meta"><span class="code">${esc(x.code||'')}</span> · ${r.grp}${tracked(x)&&x.lowAt!==''&&x.lowAt!==undefined?` · warn at ${fmtQty(x.lowAt)}`:''}</div>${stockBadge(r.kind,x)}</div>
+<div class="th">${pic(x.imageId,x.name)}</div><div><button type="button" class="lnk" data-edit="${r.kind}" data-id="${esc(x.id)}">${esc(x.name)}<span class="ed" aria-hidden="true">✎ Edit</span></button><div class="meta"><span class="code">${esc(x.code||'')}</span> · ${r.grp}${tracked(x)&&x.lowAt!==''&&x.lowAt!==undefined?` · warn at ${fmtQty(x.lowAt)}`:''}</div>${stockBadge(r.kind,x)}</div>
 <div class="qty"><button type="button" data-stk="-1" aria-label="One less">−</button><input inputmode="decimal" data-stkin value="${tracked(x)?esc(fmtQty(x.stock).replace(/,/g,'')):''}" placeholder="—" aria-label="Stock of ${esc(x.name)} in ${u}"><button type="button" data-stk="1" aria-label="One more">+</button><span class="meta" style="min-width:44px">${u}</span></div></div>`}).join('')
     :`<div class="empty">${f==='alert'?'Nothing is running low.':(s?'No match.':'Nothing to count yet.')}</div>`;
   $('#n-stk').textContent=(low+out)||'';
@@ -590,6 +592,7 @@ function setStock(coll,id,val){
   clearTimeout(stkT[coll+id]);
   stkT[coll+id]=setTimeout(()=>db.doc(coll+'/'+id).set(d).catch(e=>toast('Could not save stock: '+(e?.message||e))),500);
 }
+document.addEventListener('click',e=>{const sr=e.target.closest('.srow');if(sr&&!e.target.closest('.qty')&&!e.target.closest('[data-edit]')){sr.querySelector('[data-edit]').click();return}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-stk]');if(!b)return;
   const row=b.closest('.srow'),inp=row.querySelector('[data-stkin]'),v=Math.max(0,num(inp.value)+num(b.dataset.stk));
   inp.value=fmtQty(v).replace(/,/g,'');setStock(row.dataset.coll,row.dataset.id,v)});
