@@ -114,9 +114,10 @@ label{display:grid;gap:4px;font-size:14px;font-weight:500;color:var(--soft)}
 .mv button:disabled{opacity:.3;cursor:default}
 .ln{grid-template-columns:minmax(0,1fr) 80px 96px 84px 44px!important}
 .rowsbar{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-@media(max-width:640px){.ln{grid-template-columns:minmax(0,1fr) 80px!important}.ln .mv{justify-content:flex-start}}
+@media(max-width:640px){.ln{grid-template-columns:72px minmax(0,1fr) auto 44px!important;align-items:end}.ln .rc{text-align:start}}
 .pick{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit;font-size:16px;text-align:start;cursor:pointer}
-.pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick.empty span{color:var(--soft)}.pick::after{content:"🔍";font-size:14px;opacity:.7;flex:none}
+.pick .pt{width:56px;height:56px;flex:none;border-radius:8px;overflow:hidden;background:var(--field);display:grid;place-items:center;font-style:normal}.pick .pt img{width:100%;height:100%;object-fit:cover;display:block}.pick .pt .ph{font-size:26px}.pick .pt:empty{display:none}
+.pick span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pick.empty span{color:var(--soft)}.pick::after{content:"🔍";font-size:14px;opacity:.7;flex:none}
 #pk{width:min(560px,calc(100vw - 20px));height:min(680px,calc(100dvh - 20px))}
 #pk .pkw{display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100%}
 #pk .pks{padding:12px 16px 10px}
@@ -648,7 +649,7 @@ const refField=d=>`<div class="photo"><div class="pic" id="f-ref-pv">${pic(d.ref
 <button type="button" class="btn2" id="f-ref-rm" ${d.refImageId?'':'hidden'}>Remove photo</button></div></div>`;
 const basics=(d,codePh)=>`<div class="two"><label>Name<input id="f-name" value="${esc(d.name)}" required></label>
 <label>Product code<input id="f-code" value="${esc(d.code)}" placeholder="${esc(codePh)}"></label></div>`;
-const pickBtn=(name,ph)=>`<button type="button" class="pick ${name?'':'empty'}" data-pick><span>${esc(name||ph)}</span></button>`;
+const pickBtn=(name,ph,rec)=>`<button type="button" class="pick ${name?'':'empty'}" data-pick>${rec!==undefined?`<i class="pt">${rec?pic(rec.imageId,rec.name):''}</i>`:''}<span>${esc(name||ph)}</span></button>`;
 const ingOptions=sel=>`<option value="">Choose an ingredient…</option>`+S.ingredients.slice().sort(byName).map(i=>`<option value="${esc(i.id)}" ${sel===i.id?'selected':''}>${esc(i.name)} · ${esc(perLabel(i))}</option>`).join('');
 const ingRow=(g={})=>{const i=find(S.ingredients,g.ingId);return `<div class="ing">
 <label class="w">Ingredient<select data-k="ingId" hidden>${ingOptions(g.ingId)}</select>${pickBtn(i?i.name:'','Search ingredients…')}</label>
@@ -659,7 +660,7 @@ function itemOptions(sel){
   const rc=S.recipes.slice().sort(byName).map(r=>`<option value="recipe:${esc(r.id)}" ${sel==='recipe:'+r.id?'selected':''}>${esc(r.name)}${r.code?' ('+esc(r.code)+')':''} · ${esc(rLabel(r))}${isG(r)?' (qty in g)':''}</option>`).join('');
   return `<option value="">Choose an item…</option><optgroup label="Packaging">${it('pack')}</optgroup><optgroup label="Decor items">${it('raw')}</optgroup><optgroup label="Food">${rc}</optgroup>`;
 }
-const lineRow=(l={})=>`<div class="ln"><label>Item<select data-k="ref" hidden>${itemOptions(l.ref?l.type+':'+l.ref:'')}</select>${pickBtn((l.type==='recipe'?find(S.recipes,l.ref):find(S.items,l.ref))?.name||'','Search decor, packaging or food…')}</label>
+const lineRow=(l={})=>`<div class="ln"><label>Item<select data-k="ref" hidden>${itemOptions(l.ref?l.type+':'+l.ref:'')}</select>${(r=>pickBtn(r?.name||'','Search decor, packaging or food…',r||null))(l.type==='recipe'?find(S.recipes,l.ref):find(S.items,l.ref))}</label>
 <label>Qty<input data-k="qty" inputmode="decimal" value="${esc(blank(l.qty)||'1')}"></label>
 <div class="rc">${money(lineCost(l))}</div><div class="mv"><button type="button" data-mv="-1" aria-label="Move up">↑</button><button type="button" data-mv="1" aria-label="Move down">↓</button></div><button type="button" class="x" data-rm aria-label="Remove item">×</button></div>`;
 const hamperOptions=sel=>`<option value="">Choose a hamper…</option>`+S.hampers.slice().sort(byName).map(h=>`<option value="${esc(h.id)}" ${sel===h.id?'selected':''}>${esc(h.name)}${h.code?' ('+esc(h.code)+')':''} · cost ${money(hamperCost(h))}</option>`).join('');
@@ -829,7 +830,7 @@ $('#fb').addEventListener('change',async e=>{
   catch(err){toast(err.message)}
 });
 $('#fb').addEventListener('click',e=>{
-  if(e.target.closest('[data-rm]')){const row=e.target.closest('.ing,.ln');if($$('#rows > *').length>1)row.remove();else{row.querySelectorAll('input').forEach(i=>i.value='');const s=row.querySelector('select');if(s)s.value='';const pb=row.querySelector('[data-pick]');if(pb){pb.classList.add('empty');pb.querySelector('span').textContent=row.classList.contains('ln')?'Search decor, packaging or food…':'Search ingredients…'}}mvState();recompute();return}
+  if(e.target.closest('[data-rm]')){const row=e.target.closest('.ing,.ln');if($$('#rows > *').length>1)row.remove();else{row.querySelectorAll('input').forEach(i=>i.value='');const s=row.querySelector('select');if(s)s.value='';const pb=row.querySelector('[data-pick]');if(pb){pb.classList.add('empty');const pt=pb.querySelector('.pt');if(pt)pt.innerHTML='';pb.querySelector('span').textContent=row.classList.contains('ln')?'Search decor, packaging or food…':'Search ingredients…'}}mvState();recompute();return}
   if(e.target.id==='add-row'){if(form.kind==='recipe'){$('#rows').insertAdjacentHTML('beforeend',ingRow());$('#rows').lastElementChild.querySelector('[data-pick]')?.click()}
     else{const first=$('#rows').firstElementChild;if(!(first&&!first.querySelector('select').value))$('#rows').insertAdjacentHTML('afterbegin',lineRow());$('#rows').firstElementChild.querySelector('[data-pick]')?.click()}
     mvState();recompute();return}
@@ -861,7 +862,7 @@ document.body.insertAdjacentHTML('beforeend','<dialog id="pk" aria-label="Choose
  $('#pk-q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#pk-l .po')?.click()}});
  $('#pk-x').onclick=()=>pk.close();
  $('#pk-l').addEventListener('click',e=>{const o=e.target.closest('.po');if(!o||e.target.closest('.th img')&&false)return;
-  sel.value=o.dataset.v;const r=recOf(o.dataset.v);btn.querySelector('span').textContent=r?.name||'';btn.classList.remove('empty');
+  sel.value=o.dataset.v;const r=recOf(o.dataset.v);btn.querySelector('span').textContent=r?.name||'';btn.classList.remove('empty');const pt=btn.querySelector('.pt');if(pt)pt.innerHTML=r?pic(r.imageId,r.name):'';
   sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}));pk.close();btn.focus()});
 }
 document.body.insertAdjacentHTML('beforeend','<dialog id="lb" aria-label="Photo"><div class="lbw"><div class="lbh"><span id="lb-t"></span><button type="button" class="lbx" aria-label="Close photo">×</button></div><img id="lb-i" alt=""></div></dialog>');
